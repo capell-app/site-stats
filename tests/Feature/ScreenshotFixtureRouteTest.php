@@ -17,44 +17,40 @@ it('starts the web session before the local metrics fixture logs in its administ
         ->and($route?->gatherMiddleware())->toContain('web');
 });
 
-it('rejects non-loopback requests before preparing screenshot metrics', function (): void {
+it('refuses to prepare screenshot metrics in a selected application that is not disposable', function (): void {
+    // FixtureState alone decides whether this route runs, in the testing environment as much as in local.
     require dirname(__DIR__, 2) . '/workbench/routes/screenshot-fixtures.php';
-
-    $originalEnvironment = app()->environment();
-    app()->detectEnvironment(static fn (): string => 'local');
+    $application = sys_get_temp_dir() . '/capell-not-disposable-' . bin2hex(random_bytes(6));
+    mkdir($application, 0700);
+    $basePath = base_path();
+    $previousFixture = getenv('CAPELL_SCREENSHOT_FIXTURE');
+    $previousPath = getenv('CAPELL_SCREENSHOT_APP_PATH');
+    putenv('CAPELL_SCREENSHOT_FIXTURE=record-state');
+    putenv('CAPELL_SCREENSHOT_APP_PATH=' . $application);
+    app()->setBasePath((string) realpath($application));
 
     try {
-        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
-            ->get('/screenshot-fixtures/site-stats/metrics-dashboard')
-            ->assertNotFound();
+        $this->withoutExceptionHandling();
+
+        expect(fn () => $this->get('/screenshot-fixtures/site-stats/metrics-dashboard'))
+            ->toThrow(RuntimeException::class, 'Admin screenshots require an explicitly selected disposable application.');
     } finally {
-        app()->detectEnvironment(static fn (): string => $originalEnvironment);
+        app()->setBasePath($basePath);
+        rmdir($application);
+        putenv($previousFixture === false ? 'CAPELL_SCREENSHOT_FIXTURE' : 'CAPELL_SCREENSHOT_FIXTURE=' . $previousFixture);
+        putenv($previousPath === false ? 'CAPELL_SCREENSHOT_APP_PATH' : 'CAPELL_SCREENSHOT_APP_PATH=' . $previousPath);
     }
+
+    expect(Site::query()->where('name', 'like', 'Site Stats screenshot site %')->count())->toBe(0);
 });
 
-it('rejects loopback requests outside the local environment', function (): void {
-    require dirname(__DIR__, 2) . '/workbench/routes/screenshot-fixtures.php';
-
-    $originalEnvironment = app()->environment();
-    app()->detectEnvironment(static fn (): string => 'testing');
-
-    try {
-        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
-            ->get('/screenshot-fixtures/site-stats/metrics-dashboard')
-            ->assertNotFound();
-    } finally {
-        app()->detectEnvironment(static fn (): string => $originalEnvironment);
-    }
-});
-
-it('repairs fixture domains before creating pages and remains repeatable', function (): void {
+it('repairs fixture domains before creating pages and remains repeatable in the selected disposable application', function (): void {
     // The package test harness does not mount the consuming application's panel.
     Route::get('/admin/site-admin-metrics', SiteAdminMetricsPage::class)
         ->name('filament.admin.pages.site-admin-metrics');
     Route::getRoutes()->refreshNameLookups();
     require dirname(__DIR__, 2) . '/workbench/routes/screenshot-fixtures.php';
-    $originalEnvironment = app()->environment();
-    app()->detectEnvironment(static fn (): string => 'local');
+    // The testing environment and the default request address: the route no longer asks for local or loopback.
     $userClass = config('auth.providers.users.model');
     if (! is_string($userClass) || ! is_a($userClass, Model::class, true)) {
         throw new RuntimeException('The workbench requires an authenticatable user model.');
@@ -68,8 +64,7 @@ it('repairs fixture domains before creating pages and remains repeatable', funct
     $userClass::query()->firstOrCreate(['email' => 'admin@example.com'], ['name' => 'Screenshot admin', 'password' => bcrypt('screenshot-only')]);
     try {
         foreach (range(1, 2) as $attempt) {
-            $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
-                ->get('/screenshot-fixtures/site-stats/metrics-dashboard')
+            $this->get('/screenshot-fixtures/site-stats/metrics-dashboard')
                 ->assertRedirect('/admin/site-admin-metrics');
         }
 
@@ -80,6 +75,5 @@ it('repairs fixture domains before creating pages and remains repeatable', funct
     } finally {
         putenv($previousFixture === false ? 'CAPELL_SCREENSHOT_FIXTURE' : 'CAPELL_SCREENSHOT_FIXTURE=' . $previousFixture);
         putenv($previousPath === false ? 'CAPELL_SCREENSHOT_APP_PATH' : 'CAPELL_SCREENSHOT_APP_PATH=' . $previousPath);
-        app()->detectEnvironment(static fn (): string => $originalEnvironment);
     }
 });
