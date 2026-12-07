@@ -12,7 +12,7 @@ When the first count has run, the Site metrics page in the Capell admin shows a 
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/site-stats).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/core ^1.0.66`, `laravel/framework ^12.41.1|^13.0`, `spatie/laravel-package-tools ^1.14.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/core ^1.0.87`, `laravel/framework ^12.41.1|^13.0`, `spatie/laravel-package-tools ^1.14.1`.
 - **Install:** `composer require capell-app/site-stats:@beta`.
 
 ## Quick Start
@@ -30,7 +30,7 @@ The collector uses Core metric definitions, scopes, governance, and daily rollup
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/core ^1.0.66`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/core ^1.0.87`.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:site-stats:collect (hourly; package registered)`.
 - Custom write integrations must preserve invalidation for `site-stats` cache tags.
 

@@ -39,6 +39,9 @@
             "frequency": "hourly"
         }
     ],
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    },
     "database": {
         "migrations": false,
         "settings": false,
